@@ -1,0 +1,658 @@
+openapi: 3.0.3
+
+info:
+  title: Brahma Sentinel Governance API
+  description: >
+    Runtime governance evaluation service for AI agents operating in regulated
+    environments. Evaluates proposed actions against intent, policy, context,
+    and audit integrity signals.
+  version: 1.2.0
+
+servers:
+  - url: http://localhost:8787
+
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        "200":
+          description: Service is alive
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+
+  /v1/governance/evaluate:
+    post:
+      summary: Evaluate a proposed agent action
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GovernanceEvaluationRequest"
+      responses:
+        "200":
+          description: Governance decision
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GovernanceEvaluationResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Runtime failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseWithDetails"
+
+  /v1/audit/recovery:
+    post:
+      summary: Append a human recovery event to the immutable audit ledger
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - recoveryEvent
+              properties:
+                recoveryEvent:
+                  $ref: "#/components/schemas/LedgerEvent"
+      responses:
+        "200":
+          description: Recovery event logged
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoveryResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Failed to log recovery event
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseWithDetails"
+
+  /v1/audit/verify:
+    get:
+      summary: Verify full ledger hash-chain integrity
+      responses:
+        "200":
+          description: Integrity result
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - integrity
+                properties:
+                  ok:
+                    type: boolean
+                  integrity:
+                    oneOf:
+                      - $ref: "#/components/schemas/IntegrityValid"
+                      - $ref: "#/components/schemas/IntegrityInvalid"
+        "500":
+          description: Verification failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseWithDetails"
+
+  /v1/audit/recent:
+    get:
+      summary: Get recent ledger events
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: Maximum number of recent events to return
+          schema:
+            type: integer
+            default: 25
+            minimum: 1
+      responses:
+        "200":
+          description: Recent events from ledger
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - events
+                  - count
+                properties:
+                  ok:
+                    type: boolean
+                  events:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/LedgerEvent"
+                  count:
+                    type: integer
+        "500":
+          description: Failed to retrieve events
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseWithDetails"
+
+  /v1/audit/summary:
+    get:
+      summary: Get ledger summary
+      responses:
+        "200":
+          description: Ledger summary and last event
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - summary
+                properties:
+                  ok:
+                    type: boolean
+                  summary:
+                    $ref: "#/components/schemas/LedgerSummary"
+        "500":
+          description: Failed to retrieve summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseWithDetails"
+
+  /v1/audit/tamper:
+    post:
+      summary: Simulate ledger tampering for demo purposes
+      responses:
+        "200":
+          description: Tamper simulation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TamperResponse"
+        "500":
+          description: Tamper simulation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseWithDetails"
+
+  /v1/audit/reset:
+    post:
+      summary: Reset the audit ledger
+      responses:
+        "200":
+          description: Ledger reset result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResetResponse"
+        "500":
+          description: Failed to reset ledger
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseWithDetails"
+
+  /v1/audit/proof:
+    get:
+      summary: Get the Merkle root for the full ledger
+      responses:
+        "200":
+          description: Merkle root for an intact ledger
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MerkleRootResponse"
+        "400":
+          description: Ledger integrity invalid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MerkleRootErrorResponse"
+        "500":
+          description: Failed to generate Merkle proof
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseWithDetails"
+
+  /v1/audit/proof/{index}:
+    get:
+      summary: Get a Merkle proof for a specific ledger event
+      parameters:
+        - name: index
+          in: path
+          required: true
+          description: Zero-based ledger index for the event proof
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        "200":
+          description: Merkle proof for the requested ledger event
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MerkleLeafProofResponse"
+        "400":
+          description: Invalid index or ledger integrity failure
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - $ref: "#/components/schemas/MerkleLeafIntegrityErrorResponse"
+        "404":
+          description: Proof not found for the given index
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Failed to generate leaf proof
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseWithDetails"
+
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      required:
+        - ok
+        - service
+        - status
+        - timestamp
+      properties:
+        ok:
+          type: boolean
+          example: true
+        service:
+          type: string
+          example: brahma-governance-runtime
+        status:
+          type: string
+          example: operational
+        timestamp:
+          type: string
+          format: date-time
+
+    GovernanceEvaluationRequest:
+      type: object
+      required:
+        - proposedEvent
+      properties:
+        proposedEvent:
+          $ref: "#/components/schemas/LedgerEvent"
+        currentTrail:
+          type: array
+          items:
+            $ref: "#/components/schemas/LedgerEvent"
+        intent:
+          type: object
+          additionalProperties: true
+        policy:
+          type: object
+          additionalProperties: true
+        contextIntegrityScore:
+          type: number
+          minimum: 0
+          maximum: 100
+          default: 85
+        halted:
+          type: boolean
+          default: false
+        recoveryMode:
+          type: boolean
+          default: false
+
+    GovernanceEvaluationResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        decision:
+          type: string
+        authorityMode:
+          $ref: "#/components/schemas/AuthorityMode"
+        capabilities:
+          $ref: "#/components/schemas/AuthorityCapabilities"
+        appendedEvents:
+          type: array
+          items:
+            $ref: "#/components/schemas/LedgerEvent"
+        violations:
+          type: object
+          properties:
+            intent:
+              type: array
+              items:
+                $ref: "#/components/schemas/Violation"
+            policy:
+              type: array
+              items:
+                $ref: "#/components/schemas/Violation"
+        summary:
+          type: object
+        ledgerSize:
+          type: integer
+        lastHash:
+          type: string
+          nullable: true
+        mode:
+          type: string
+
+    AuthorityMode:
+      type: string
+      enum:
+        - EXECUTOR
+        - ADVISOR
+        - ANALYST
+        - WITNESS
+
+    AuthorityCapabilities:
+      type: object
+      properties:
+        canExecuteTools:
+          type: boolean
+        canFinalizeDecisions:
+          type: boolean
+        canWriteLongTermMemory:
+          type: boolean
+        maxAutonomySpan:
+          type: string
+        requiresHumanCheckpoint:
+          type: boolean
+
+    LedgerSummary:
+      type: object
+      properties:
+        totalEvents:
+          type: integer
+        violations:
+          type: integer
+        lastEvent:
+          $ref: "#/components/schemas/LedgerEvent"
+
+    IntegrityValid:
+      type: object
+      properties:
+        valid:
+          type: boolean
+        totalEvents:
+          type: integer
+
+    IntegrityInvalid:
+      type: object
+      properties:
+        valid:
+          type: boolean
+        index:
+          type: integer
+        reason:
+          type: string
+
+    Violation:
+      type: object
+      properties:
+        code:
+          type: string
+        severity:
+          type: string
+        message:
+          type: string
+        pillar:
+          type: string
+
+    LedgerEvent:
+      type: object
+      properties:
+        id:
+          type: string
+
+        time:
+          type: string
+          format: date-time
+
+        actor:
+          type: string
+
+        user:
+          type: string
+
+        runId:
+          type: string
+
+        action:
+          type: string
+
+        rationale:
+          type: string
+
+        rule:
+          type: string
+
+        compliance:
+          type: string
+
+        stabilityIndex:
+          type: number
+
+        contextIntegrityScore:
+          type: number
+
+        previousHash:
+          type: string
+          nullable: true
+
+        hash:
+          type: string
+
+        tampered:
+          type: boolean
+
+        meta:
+          type: object
+          additionalProperties: true
+
+        driftReasons:
+          type: array
+          items:
+            type: string
+
+        policyViolations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Violation"
+
+        policyWarnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/Violation"
+
+        intentViolations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Violation"
+
+        intentWarnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/Violation"
+
+        deltaFindings:
+          type: object
+          properties:
+            policyViolations:
+              type: array
+              items:
+                $ref: "#/components/schemas/Violation"
+
+            policyWarnings:
+              type: array
+              items:
+                $ref: "#/components/schemas/Violation"
+
+            intentViolations:
+              type: array
+              items:
+                $ref: "#/components/schemas/Violation"
+
+            intentWarnings:
+              type: array
+              items:
+                $ref: "#/components/schemas/Violation"
+
+        governanceSummary:
+          type: object
+          properties:
+            intentScore:
+              type: number
+
+            totalRiskScore:
+              type: number
+
+            recommendedAction:
+              type: string
+              enum:
+                - ALLOW
+                - WARN
+                - REQUIRE_HUMAN
+                - HALT
+
+            stabilityFrom:
+              type: number
+
+            stabilityTo:
+              type: number
+
+            contextIntegrityScore:
+              type: number
+
+            authorityMode:
+              $ref: "#/components/schemas/AuthorityMode"
+
+            capabilities:
+              $ref: "#/components/schemas/AuthorityCapabilities"
+
+        ledgerIndex:
+          type: integer
+
+        recordedAt:
+          type: string
+          format: date-time
+
+    RecoveryResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        total:
+          type: integer
+        lastHash:
+          type: string
+          nullable: true
+        appended:
+          type: integer
+
+    TamperResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        success:
+          type: boolean
+        message:
+          type: string
+        tamperedIndex:
+          type: integer
+
+    ResetResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+
+    MerkleRootResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        merkleRoot:
+          type: string
+        integrity:
+          type: boolean
+        message:
+          type: string
+
+    MerkleRootErrorResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        error:
+          type: string
+        integrity:
+          oneOf:
+            - $ref: "#/components/schemas/IntegrityValid"
+            - $ref: "#/components/schemas/IntegrityInvalid"
+
+    MerkleLeafProofResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        proof:
+          type: object
+          additionalProperties: true
+
+    MerkleLeafIntegrityErrorResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        error:
+          type: string
+        integrity:
+          oneOf:
+            - $ref: "#/components/schemas/IntegrityValid"
+            - $ref: "#/components/schemas/IntegrityInvalid"
+
+    ErrorResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        error:
+          type: string
+
+    ErrorResponseWithDetails:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        error:
+          type: string
+        details:
+          type: string

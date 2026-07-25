@@ -1,43 +1,134 @@
 // src/hooks/useAuditTrail.js
+import { openDB } from 'idb';
 
-const getStorageKey = (patientId) => `audit_trail_${patientId}`;
+/**
+ * IndexedDB setup for immutable audit trail
+ * (replaces localStorage while keeping the exact same public API)
+ */
+const DB_NAME = 'brahma-audit';
+const STORE_NAME = 'auditTrail';
+const DB_VERSION = 2; // bump if you add new indexes later
+
+const getDB = async () => {
+  return openDB(DB_NAME, DB_VERSION, {
+    upgrade(db) {
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        const store = db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+        store.createIndex('patientId', 'patientId');
+        store.createIndex('time', 'time');
+        store.createIndex('runId', 'runId');
+      }
+    },
+  });
+};
+
+/**
+ * Get storage key for legacy localStorage migration (one-time only)
+ */
+const getLegacyKey = (patientId) => `audit_trail_${patientId}`;
+
+/**
+ * One-time migration from old localStorage to IndexedDB
+ */
+const migrateFromLocalStorage = async (patientId) => {
+  const legacyKey = getLegacyKey(patientId);
+  const raw = localStorage.getItem(legacyKey);
+  if (!raw) return;
+
+  try {
+    const oldTrail = JSON.parse(raw);
+    const db = await getDB();
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    const store = tx.objectStore(STORE_NAME);
+
+    for (const entry of oldTrail) {
+      // Ensure it has the enriched shape
+      const enriched = {
+        ...entry,
+        patientId,
+        id: entry.id || crypto.randomUUID(),
+      };
+      await store.put(enriched);
+    }
+
+    localStorage.removeItem(legacyKey); // clean up
+    console.log(`[useAuditTrail] Migrated ${oldTrail.length} legacy events for ${patientId}`);
+  } catch (e) {
+    console.warn('Migration failed (non-critical)', e);
+  }
+};
 
 /**
  * Fetch the current audit trail for a given patient/case.
- * @param {string} patientId
- * @returns {Array} array of audit events
  */
-export const getAuditTrail = (patientId) => {
-    const raw = localStorage.getItem(getStorageKey(patientId));
-    return raw ? JSON.parse(raw) : [];
+export const getAuditTrail = async (patientId) => {
+  await migrateFromLocalStorage(patientId); // one-time safety net
+
+  const db = await getDB();
+  const tx = db.transaction(STORE_NAME, 'readonly');
+  const store = tx.objectStore(STORE_NAME);
+  const index = store.index('patientId');
+
+  return await index.getAll(patientId);
 };
 
 /**
- * Append a new entry to the patient's audit trail.
- * @param {string} patientId
- * @param {Object} entry - Must include: { action, user, rationale, rule?, stabilityIndex?, compliance? }
+ * Append a new entry to the patient's audit trail (immutable).
  */
-export const addAuditEntry = (patientId, entry) => {
-    const auditTrail = getAuditTrail(patientId);
+export const addAuditEntry = async (patientId, entry) => {
+  const db = await getDB();
+  const tx = db.transaction(STORE_NAME, 'readwrite');
+  const store = tx.objectStore(STORE_NAME);
 
-    const enrichedEntry = {
-        time: new Date().toISOString(),
-        user: entry.user || "system",
-        action: entry.action || "unspecified action",
-        rationale: entry.rationale || "",
-        rule: entry.rule || null,
-        stabilityIndex: entry.stabilityIndex || null,
-        compliance: entry.compliance || 'info',
-    };
+  const enrichedEntry = {
+    id: crypto.randomUUID(),
+    patientId,
+    time: new Date().toISOString(),
 
-    const updatedTrail = [...auditTrail, enrichedEntry];
-    localStorage.setItem(getStorageKey(patientId), JSON.stringify(updatedTrail));
+    // Attribution
+    actor: entry.actor || "system",
+    user: entry.user || "system",
+
+    // Contextual Threading
+    runId: entry.runId || null,
+
+    // The Payload
+    action: entry.action || "unspecified action",
+    rationale: entry.rationale || "",
+
+    // Compliance & Safety
+    rule: entry.rule || null,
+    stabilityIndex: entry.stabilityIndex ?? 100,
+    compliance: entry.compliance || 'info',
+
+    // Reasoning Drift
+    driftReasons: entry.driftReasons || [],
+
+    // Extensibility
+    metadata: entry.metadata || {},
+  };
+
+  await store.add(enrichedEntry);
+  await tx.done;
+
+  return enrichedEntry;
 };
 
 /**
- * Clear the audit trail (for testing/debug/admin tools)
- * @param {string} patientId
+ * Clear the audit trail for a patient (for testing/debug)
  */
-export const clearAuditTrail = (patientId) => {
-    localStorage.removeItem(getStorageKey(patientId));
+export const clearAuditTrail = async (patientId) => {
+  const db = await getDB();
+  const tx = db.transaction(STORE_NAME, 'readwrite');
+  const store = tx.objectStore(STORE_NAME);
+  const index = store.index('patientId');
+
+  const keys = await index.getAllKeys(patientId);
+  for (const key of keys) {
+    await store.delete(key);
+  }
+  await tx.done;
+
+  // Also clean legacy localStorage if it still exists
+  localStorage.removeItem(getLegacyKey(patientId));
 };

@@ -1,56 +1,45 @@
-// src/components/ScoreGauge.jsx
-
 import React from 'react';
+import { calculateDignityScore } from '../utils/calculateDignityScore';
 
-const ScoreGauge = ({ score }) => {
-    const radius = 50; // Radius of the circle
-    const circumference = 2 * Math.PI * radius; // Circumference
-    const offset = circumference - (score / 100) * circumference; // Calculated dash offset
+const ScoreGauge = ({ auditTrail }) => {
+    const { score, status, details } = calculateDignityScore(auditTrail);
 
-    let gaugeColor = 'stroke-green-500'; // Default green for High compliance
-    if (score < 70) {
-        gaugeColor = 'stroke-yellow-500'; // Yellow for Medium compliance
-    }
-    if (score < 50) {
-        gaugeColor = 'stroke-red-500'; // Red for Low compliance
-    }
+    const getStatusColor = () => {
+        if (status === 'Healthy') return 'text-green-400 stroke-green-400';
+        if (status === 'Watch') return 'text-yellow-400 stroke-yellow-400';
+        return 'text-red-400 stroke-red-400';
+    };
 
     return (
-        <div className="relative w-full h-auto flex items-center justify-center">
-            <svg className="w-48 h-48 transform -rotate-90" viewBox="0 0 120 120">
-                {/* Background Track */}
-                <circle
-                    cx="60"
-                    cy="60"
-                    r={radius}
-                    fill="none"
-                    stroke="#ffffff15" // Subtle white background
-                    strokeWidth="15"
-                />
+        <div className="p-6 rounded-2xl bg-white/[0.03] border border-white/10 backdrop-blur-md">
+            <div className="flex justify-between items-start mb-4">
+                <h4 className="text-[10px] font-bold uppercase tracking-widest text-white/40">Dignity Score</h4>
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded bg-white/5 border border-white/10 ${getStatusColor()}`}>
+                    {status}
+                </span>
+            </div>
 
-                {/* Animated Progress Arc */}
-                <circle
-                    cx="60"
-                    cy="60"
-                    r={radius}
-                    fill="none"
-                    stroke={gaugeColor.replace('stroke-', '#')} // Use the determined color
-                    strokeWidth="15"
-                    strokeDasharray={circumference}
-                    strokeDashoffset={circumference} // Start fully hidden
-                    style={{
-                        strokeDashoffset: offset,
-                        transition: 'stroke-dashoffset 1s ease-out, stroke 0.5s',
-                        filter: `drop-shadow(0 0 5px ${gaugeColor.replace('stroke-', '')})`,
-                    }}
-                    strokeLinecap="round"
-                />
-            </svg>
-
-            {/* Score Display (Center) */}
-            <div className="absolute flex flex-col items-center justify-center">
-                <p className="text-5xl font-extrabold text-white">{score}<span className="text-xl font-normal opacity-50">%</span></p>
-                <p className="text-sm font-light text-white/50 mt-1 uppercase tracking-wider">Compliance</p>
+            <div className="flex items-center gap-6">
+                <div className="relative w-16 h-16">
+                    <svg className="w-full h-full transform -rotate-90">
+                        <circle cx="32" cy="32" r="28" stroke="currentColor" strokeWidth="4" fill="transparent" className="text-white/5" />
+                        <circle 
+                            cx="32" cy="32" r="28" stroke="currentColor" strokeWidth="4" fill="transparent" 
+                            strokeDasharray={175}
+                            strokeDashoffset={175 - (175 * score) / 100}
+                            strokeLinecap="round"
+                            className={`transition-all duration-1000 ease-out ${getStatusColor()}`}
+                        />
+                    </svg>
+                    <div className="absolute inset-0 flex items-center justify-center text-lg font-light text-white">
+                        {score}
+                    </div>
+                </div>
+                <div className="flex-grow">
+                    <p className="text-[11px] text-white/60 leading-tight italic">
+                        {details[0] || "Human agency preserved."}
+                    </p>
+                </div>
             </div>
         </div>
     );

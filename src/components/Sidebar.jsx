@@ -1,63 +1,95 @@
 // src/components/Sidebar.jsx
-
 import React from 'react';
 
-// Sidebar Menu Data (updated with "Audit Dashboard")
-const menuItems = [
-    { name: 'Dashboard', icon: "M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" },
-    { name: 'Analytics', icon: "M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" },
-    { name: 'Audit History', icon: "M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" },
-    { name: 'Audit Dashboard', icon: "M4 6h16M4 10h16M4 14h16M4 18h16" }, // 📊 bars
-    { name: 'Settings', icon: "M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.298.07 2.572-1.065z" },
-];
-
 const Sidebar = ({ onOpenContext, activeView, setActiveView }) => {
-    const handleNavigation = (item) => {
-        setActiveView(item);
-        console.log(`Navigating to: ${item}`);
-    };
+  // These ids match VIEWS in App.jsx
+  const menuItems = [
+    {
+      name: 'Dashboard',
+      id: 'Dashboard',
+      icon:
+        'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6',
+    },
+    {
+      name: 'Analytics',
+      id: 'Analytics',
+      icon: 'M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z',
+    },
+    {
+      name: 'Audit History',
+      id: 'Audit History',
+      icon: 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z',
+    },
+    {
+      name: 'Settings',
+      id: 'Settings',
+      icon:
+        'M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.89 3.31.877 2.42 2.42a1.724 1.724 0 001.065 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.065 2.573c.89 1.543-.877 3.31-2.42 2.42a1.724 1.724 0 00-2.573 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.065c-1.543.89-3.31-.877-2.42-2.42a1.724 1.724 0 00-1.065-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.065-2.573c-.89-1.543.877-3.31 2.42-2.42.996.575 2.247.143 2.573-1.065z M15 12a3 3 0 11-6 0 3 3 0 016 0z',
+    },
+  ];
 
-    return (
-        <div className="fixed top-0 left-0 h-screen w-20 p-4 z-50 
-                        bg-gray-900/80 backdrop-blur-sm 
-                        flex flex-col items-center justify-between border-r border-white/10">
+  return (
+    <div
+      className="fixed top-0 left-0 h-screen w-20 p-4 z-50 
+                 bg-gray-900/90 backdrop-blur-md 
+                 flex flex-col items-center justify-between border-r border-white/10"
+    >
+      <div className="text-xl font-black text-neon-blue mt-2 mb-12 shadow-neon-blue/50 shadow-sm">
+        B
+      </div>
 
-            {/* Logo/Title Placeholder */}
-            <div className="text-xl font-bold text-neon-blue mt-2">AI</div>
+      <nav className="flex flex-col space-y-8 flex-grow">
+        {menuItems.map((item) => (
+          <button
+            key={item.id}
+            onClick={() => setActiveView(item.id)}
+            className={`p-3 rounded-xl transition-all duration-200 group relative
+                        ${
+                          activeView === item.id
+                            ? 'bg-neon-blue text-white shadow-lg shadow-neon-blue/40'
+                            : 'text-white/30 hover:bg-white/10 hover:text-white'
+                        }`}
+          >
+            <svg
+              className="w-6 h-6"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="2"
+                d={item.icon}
+              />
+            </svg>
+            <span className="absolute left-16 top-1/2 -translate-y-1/2 bg-black text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-50">
+              {item.name}
+            </span>
+          </button>
+        ))}
+      </nav>
 
-            {/* Navigation Links */}
-            <nav className="flex flex-col space-y-6 flex-grow justify-center">
-                {menuItems.map((item) => (
-                    <button 
-                        key={item.name} 
-                        onClick={() => handleNavigation(item.name)}
-                        className={`p-3 rounded-xl transition-all duration-200 
-                                    ${activeView === item.name
-                                        ? 'bg-neon-blue text-white shadow-md shadow-neon-blue/50' 
-                                        : 'text-white/70 hover:bg-white/10 hover:text-white'}`}
-                        title={item.name}
-                    >
-                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d={item.icon} />
-                        </svg>
-                    </button>
-                ))}
-            </nav>
-
-            {/* Context Viewer Button */}
-            <div className="mb-4">
-                <button
-                    onClick={onOpenContext}
-                    title="View Full Context"
-                    className="p-3 rounded-xl bg-white/10 text-neon-blue hover:bg-neon-blue/20 transition-colors duration-200"
-                >
-                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-3-3v6M19 21v-7a4 4 0 00-4-4H9a4 4 0 00-4 4v7M4 17h16a1 1 0 001-1v-4a1 1 0 00-1-1H4a1 1 0 00-1 1v4a1 1 0 001 1z" />
-                    </svg>
-                </button>
-            </div>
-        </div>
-    );
+      <button
+        onClick={onOpenContext}
+        className="mb-4 p-3 rounded-xl bg-white/5 text-neon-blue hover:bg-neon-blue/20 transition-colors"
+      >
+        <svg
+          className="w-6 h-6"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth="2"
+            d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+          />
+        </svg>
+      </button>
+    </div>
+  );
 };
 
 export default Sidebar;
