@@ -1,7 +1,7 @@
 // src/components/ConsentPanel.jsx
 
 import React, { useState } from 'react';
-import { mcpFetch } from '../utils/mcpClientWrapper';
+import { mcpFetch, setConsentStatus } from '../utils/mcpClientWrapper';
 // Optional: Wire when ready
 // import { useAuditTrail } from '../hooks/useAuditTrail';
 
@@ -21,6 +21,12 @@ const ConsentPanel = ({ patientId }) => {
 
     const handleConsentToggle = async () => {
         const newConsentState = !consentGranted;
+
+        // FIX: persist the consent decision BEFORE anything reads it.
+        // mcpFetch() checks getCurrentConsentStatus(patientId) internally,
+        // and that read hits localStorage — so the write has to happen
+        // here, first, or the very first "Grant" click always fails.
+        setConsentStatus(patientId, newConsentState);
         setConsentGranted(newConsentState);
 
         console.log(`MCP Consent for Patient ${patientId} is now: ${newConsentState ? 'GRANTED' : 'REVOKED'}`);
@@ -34,7 +40,10 @@ const ConsentPanel = ({ patientId }) => {
                     patientId,
                 });
 
-                setFetchStatus('success');
+                // Guard against a false "success" banner: mcpFetch can still
+                // return { success: false } even when consent is granted
+                // (e.g. future scope/authority checks). Reflect that honestly.
+                setFetchStatus(result?.success ? 'success' : 'error');
                 setFetchResponse(result);
                 setTimestamp(new Date().toLocaleString());
 
@@ -48,7 +57,7 @@ const ConsentPanel = ({ patientId }) => {
                 //     response: result,
                 // });
 
-                console.log("MCP Fetch Success:", result);
+                console.log("MCP Fetch Result:", result);
 
             } catch (error) {
                 setFetchStatus('error');
@@ -128,7 +137,12 @@ const ConsentPanel = ({ patientId }) => {
             </div>
 
             <div className="mt-4 text-xs text-white/50">
-                Data access is controlled by the MCP Router, which logs this interaction as part of the immutable Execution Manifest.
+                Data access is controlled by the MCP Router, which logs this interaction locally.
+                {/* NOTE: previously claimed this was logged to an "immutable Execution
+                    Manifest" — not true yet per Truth Map §4. The MCP call log
+                    (mcpClientWrapper.js) is a separate in-memory array, not the
+                    hash-chained ledger. Restore stronger language only once this
+                    log is unified into the real ledger (Tier 2, item #7). */}
             </div>
         </div>
     );

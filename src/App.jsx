@@ -50,6 +50,7 @@ const VIEWS = {
 
 const storageKeyForCase = (caseId) => `brahma_trail_${caseId}`;
 const storageKeyForCasesList = 'brahma_all_cases';
+const INTERVENTIONS_URL = 'http://localhost:8787/v1/governance/interventions';
 
 const safeParseJSON = (value, fallback) => {
   try {
@@ -94,6 +95,16 @@ const AppShell = () => {
 
   // Ledger integrity visualization
   const [corruptIndex, setCorruptIndex] = useState(null);
+
+  // Surfaces a failed OR not-yet-accepted authority-changing intervention.
+  const [interventionError, setInterventionError] = useState(null);
+
+  useEffect(() => {
+    if (interventionError) {
+      const timer = setTimeout(() => setInterventionError(null), 8000);
+      return () => clearTimeout(timer);
+    }
+  }, [interventionError]);
 
   // === DYNAMIC CASES ===
   const [allCases, setAllCases] = useState(() => {
@@ -241,21 +252,69 @@ const AppShell = () => {
     handleAppendEvent(recalibrateEvent);
   };
 
-  const simulateHumanOverride = () => {
-    clearHaltForRun(currentRunId);
-    const overrideEvent = {
-      id: `evt_human_${Date.now()}`,
-      time: new Date().toISOString(),
-      actor: 'human',
-      user: 'Medical Director',
-      action: 'Clinical Intent Realignment',
-      rationale: 'Reviewer manually verified trajectory. System latch cleared.',
-      compliance: 'pass',
-      stabilityIndex: 100,
-      runId: currentRunId,
-      metadata: { manual_override: true, auth_level: 'Level_4_Admin' },
-    };
-    handleAppendEvent(overrideEvent);
+  // FIX (Tier 2 #1, revised): the server now runs this intervention
+  // through the real governance engine and returns a `recovery` verdict
+  // (recovery.accepted) rather than the client assuming success clears
+  // the halt. Three distinct outcomes are handled:
+  //   1. Request fails entirely (network/validation) → halt stays active,
+  //      nothing appended to the trail.
+  //   2. Request succeeds, but governance still doesn't recommend ALLOW/
+  //      WARN → the intervention IS recorded (real ledger entry — this
+  //      really happened), but the halt stays active, since the engine
+  //      itself says authority hasn't been restored.
+  //   3. Request succeeds AND recovery.accepted → halt clears.
+  const simulateHumanOverride = async () => {
+    setInterventionError(null);
+
+    try {
+      const res = await fetch(INTERVENTIONS_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'OVERRIDE',
+          runId: currentRunId,
+          actor: { role: 'human', name: 'Medical Director' },
+          rationale:
+            'Reviewer manually verified trajectory and requested manual override.',
+          intent,
+          policy: agentPolicy,
+        }),
+      });
+
+      const data = await res.json().catch(() => null);
+
+      if (!res.ok || !data?.ok || !data?.intervention) {
+        throw new Error(
+          data?.error || `Override request failed (HTTP ${res.status})`
+        );
+      }
+
+      // FIX (this round): the server may now return TWO events — the
+      // human intervention itself, and (if recovery was rejected) a
+      // system decision event recording why. Append every event the
+      // server returns, not just `intervention` — appending only one
+      // would silently reintroduce the exact local/server divergence
+      // this whole patch exists to eliminate.
+      const eventsToApply = Array.isArray(data.appendedEvents)
+        ? data.appendedEvents
+        : [data.intervention];
+      eventsToApply.forEach((evt) => handleAppendEvent(evt));
+
+      if (data.recovery?.accepted) {
+        clearHaltForRun(currentRunId);
+      } else {
+        setInterventionError(
+          `Override was recorded, but governance evaluation did not restore authority (recommended action: ${
+            data.recovery?.recommendedAction || 'unknown'
+          }). Halt remains active.`
+        );
+      }
+    } catch (err) {
+      console.error('Override failed:', err);
+      setInterventionError(
+        'The governance server could not record this override. The halt remains active — no local override was applied.'
+      );
+    }
   };
 
   const renderMainContent = () => {
@@ -270,7 +329,7 @@ const AppShell = () => {
       case VIEWS.HISTORY:
         return (
           <div className="w-full max-w-7xl mx-auto py-12">
-            {commonHeader("Ledger History", "Immutable audit trail of all agent and human interactions.")}
+            {commonHeader("Ledger History", "Audit history of agent and human interactions for the current case.")}
             <AuditTrailViewer caseData={currentCaseData} />
             <RawAuditDebugger caseData={currentCaseData} />
           </div>
@@ -306,7 +365,7 @@ const AppShell = () => {
                 />
               </div>
             </div>
-            <AuditSettingsPanel intent={intent} policy={agentPolicy} onUpdateIntent={setIntent} onUpdatePolicy={setAgentPolicy} />
+            <AuditSettingsPanel intent={intent} onUpdateIntent={setIntent} />
           </div>
         );
 
@@ -354,7 +413,12 @@ const AppShell = () => {
             </div>
 
             <div className="mb-8">
-              <AuditPanel onRunAudit={simulateHumanOverride} onExport={() => setIsCertOpen(true)} />
+              <AuditPanel
+                onOverride={simulateHumanOverride}
+                onRecalibrate={handleRecalibrate}
+                onExport={() => setIsCertOpen(true)}
+                isHalted={isRunHalted(currentRunId)}
+              />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-6 mb-8 text-white">
@@ -395,6 +459,17 @@ const AppShell = () => {
         lastHaltEvent={lastHaltEventForRun}
       />
 
+      {interventionError && (
+        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[400] max-w-md w-full px-4">
+          <div className="bg-red-950/95 border-2 border-red-500/50 rounded-2xl p-4 shadow-2xl backdrop-blur-xl">
+            <p className="text-red-300 text-xs font-bold uppercase tracking-widest mb-1">
+              Intervention Requires Attention
+            </p>
+            <p className="text-red-200/80 text-sm">{interventionError}</p>
+          </div>
+        </div>
+      )}
+
       {isCertOpen && (
         <ComplianceCertificate
           caseData={currentCaseData}
@@ -409,7 +484,7 @@ const AppShell = () => {
           <p className="text-white/80 font-medium tracking-wide">Patient: {currentCaseData.patientName}</p>
           <p className="mt-1 text-xs text-white/40 font-mono uppercase">ID: {currentCaseData.caseId}</p>
           <div className="mt-6 p-10 bg-white/5 rounded-2xl border border-white/10 italic text-white/30 text-sm">
-            [Sovereign Medical Data Stream Active]
+            [Local Case Context]
           </div>
         </div>
       </ContextViewer>
