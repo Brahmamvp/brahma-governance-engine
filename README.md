@@ -1,16 +1,21 @@
-# React + Vite
+# Brahma Governance Engine (Prototype)
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A deterministic runtime governance, policy enforcement, and audit-logging engine for autonomous AI agents.
 
-Currently, two official plugins are available:
+## Overview
+As AI agents gain tool access across enterprise and regulated workflows, static prompt filters are insufficient. **Brahma** sits as a deterministic control layer between an AI agent and its execution environment—evaluating every proposed step against explicit role policies, constitutional intent hierarchies, and real-time context integrity before granting execution authority.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Core Architecture
 
-## React Compiler
+* **Unified Governance Engine (`src/utils/governanceEngine.js`):** Evaluates proposed agent actions against job policies and digital intent manifests, calculating risk deltas, compliance findings, and drift recovery.
+* **Dynamic Authority Scaling (`src/utils/authorityEnvelope.js`):** Continuously scales agent permissions across four tiers (**Executor → Advisor → Analyst → Witness**) based on live stability and context integrity scores.
+* **Context Integrity Scoring (`src/utils/computeContextIntegrity.js`):** Monitors audit exposure, temporal context freshness, warning streaks, and situational risk to dynamically tighten autonomy when uncertainty rises.
+* **Role & Constitutional Guardrails (`src/utils/agentPolicyEngine.js`, `src/utils/intentEngine.js`):** Enforces explicit allow/block action boundaries, human-in-the-loop (HITL) sign-off triggers, and a strict priority hierarchy (`SAFETY > DIGNITY > COMPLIANCE > EFFICIENCY`).
+* **Tamper-Evident Audit & Intervention UI (`src/components/`):** Includes live protocol halt interventions (`SentinelAlert.jsx`), SHA-256 manifest verification (`IntentManifest.jsx`), and verifiable audit summaries (`ComplianceCertificate.jsx`).
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Tech Stack
+* **Frontend & Runtime Logic:** React, JavaScript (ES6+)
+* **Audit & Integrity:** Deterministic rule evaluation, SHA-256 manifest hashing, Merkle root verification, IndexedDB audit trails
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Context & Status
+Built as an independent research and engineering prototype exploring runtime AI governance, non-human identity boundaries, and auditable human-in-the-loop workflows.
